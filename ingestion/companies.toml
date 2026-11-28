@@ -1,0 +1,92 @@
+# Companies we collect jobs from.
+# source = which job-board API the company uses ("greenhouse" or "lever")
+# board  = the company's name in that API's URL
+# name   = how we display the company
+#
+# Chosen for good tech-role volume with India or remote openings,
+# while keeping the total near 1,300-1,500 tech jobs (Gemini embedding quota).
+
+[[company]]
+source = "greenhouse"
+board = "databricks"
+name = "Databricks"
+
+[[company]]
+source = "greenhouse"
+board = "coinbase"
+name = "Coinbase"
+
+[[company]]
+source = "greenhouse"
+board = "gitlab"
+name = "GitLab"
+
+[[company]]
+source = "greenhouse"
+board = "okta"
+name = "Okta"
+
+[[company]]
+source = "greenhouse"
+board = "samsara"
+name = "Samsara"
+
+[[company]]
+source = "greenhouse"
+board = "reddit"
+name = "Reddit"
+
+[[company]]
+source = "greenhouse"
+board = "mongodb"
+name = "MongoDB"
+
+[[company]]
+source = "greenhouse"
+board = "pinterest"
+name = "Pinterest"
+
+[[company]]
+source = "greenhouse"
+board = "twilio"
+name = "Twilio"
+
+[[company]]
+source = "greenhouse"
+board = "dropbox"
+name = "Dropbox"
+
+[[company]]
+source = "greenhouse"
+board = "instacart"
+name = "Instacart"
+
+[[company]]
+source = "lever"
+board = "spotify"
+name = "Spotify"
+
+[[company]]
+source = "lever"
+board = "zeta"
+name = "Zeta"
+
+[[company]]
+source = "lever"
+board = "meesho"
+name = "Meesho"
+
+[[company]]
+source = "lever"
+board = "mindtickle"
+name = "Mindtickle"
+
+[[company]]
+source = "lever"
+board = "paytm"
+name = "Paytm"
+
+[[company]]
+source = "lever"
+board = "cred"
+name = "CRED"
