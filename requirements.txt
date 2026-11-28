@@ -1,0 +1,11 @@
+# Runtime dependencies: what the app needs to run (locally, in Docker, on Render).
+# We add libraries as each module needs them, so every line has a reason.
+
+# HTTP client: calls the Greenhouse and Lever job APIs
+httpx>=0.27
+
+# Reads secrets from the .env file into environment variables
+python-dotenv>=1.0
+
+# Validates and structures data (job records, user preferences)
+pydantic>=2.7

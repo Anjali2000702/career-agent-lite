@@ -1,0 +1,8 @@
+# Development-only tools: used on your laptop and in the CI pipeline, not on the server.
+-r requirements.txt
+
+# Test runner
+pytest>=8.0
+
+# Linter and formatter: catches bugs and keeps code style consistent
+ruff>=0.5
