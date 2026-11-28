@@ -1,0 +1,25 @@
+# --- Virtual environment (rebuilt from requirements.txt) ---
+career-agent-env/
+
+# --- Secrets: never commit real keys ---
+.env
+
+# --- Python cache files ---
+__pycache__/
+*.pyc
+
+# --- Test and tool caches ---
+.pytest_cache/
+.ruff_cache/
+
+# --- Local data dumps (we keep data in the database) ---
+data/raw/
+
+# --- Frontend build output and dependencies (added later) ---
+node_modules/
+dist/
+
+# --- Editor and OS files ---
+.vscode/
+.DS_Store
+Thumbs.db
