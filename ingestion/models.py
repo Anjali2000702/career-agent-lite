@@ -13,6 +13,7 @@ class Job(BaseModel):
     company: str
     title: str
     location: str | None = None
+    workplace_type: str | None = None  # "remote", "hybrid", "onsite", or None if unknown
     url: str  # where a candidate applies
     description: str  # plain text, HTML removed
     departments: list[str] = Field(default_factory=list)

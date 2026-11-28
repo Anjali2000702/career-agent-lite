@@ -1,0 +1,20 @@
+# Project settings read by Python tools (ruff, pytest).
+# Dependencies stay in requirements.txt, which Docker and Render use.
+
+[project]
+name = "career-agent-lite"
+version = "0.1.0"
+description = "AI career agent: preference memory, hybrid job search with LLM reranking, and grounded resume tailoring"
+requires-python = ">=3.13"
+
+[tool.ruff]
+target-version = "py313"  # check code against Python 3.13 features
+line-length = 100
+
+[tool.ruff.lint]
+# E/F: real errors (syntax, undefined names, unused imports)
+# I: sorted imports   B: common bug patterns   UP: modern Python syntax
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

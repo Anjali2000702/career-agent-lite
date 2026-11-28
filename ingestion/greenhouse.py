@@ -28,12 +28,15 @@ def fetch_raw_jobs(board: str, client: httpx.Client) -> list[dict]:
 def to_job(raw: dict, board: str) -> Job:
     """Convert one Greenhouse job (their format) into our Job model."""
     location = (raw.get("location") or {}).get("name")
+    # Greenhouse has no remote/on-site field, so we only mark the clear case.
+    workplace_type = "remote" if location and "remote" in location.lower() else None
     return Job(
         source="greenhouse",
         source_id=str(raw["id"]),
         company=raw.get("company_name") or board,
         title=raw["title"].strip(),
         location=location,
+        workplace_type=workplace_type,
         url=raw["absolute_url"],
         description=html_to_text(raw.get("content")),
         departments=[d["name"] for d in raw.get("departments") or []],
