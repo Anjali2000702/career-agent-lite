@@ -163,3 +163,55 @@ def test_user_preferences_round_trip(db):
     loaded = load_preferences(db, "anjali")
     assert loaded.locations == ["Pune"]  # second save updated the same row
     assert loaded.dealbreakers[0].value == "fintech"
+
+
+def _unit_vector(index: int) -> list[float]:
+    vector = [0.0] * 768
+    vector[index % 768] = 1.0
+    vector[(index * 7 + 3) % 768] += 0.5
+    return vector
+
+
+def test_hybrid_search_returns_full_pool_and_both_scores(db):
+    from matching.retrieve import search_candidates
+
+    jobs = [make_job(str(n), description=f"Role number {n}.") for n in range(300)]
+    jobs[5] = make_job("5", description="Work on LLM agents and retrieval.")
+    upsert_jobs(db, jobs, RUN_1)
+    from db.jobs_repo import save_embeddings
+
+    save_embeddings(db, [(f"greenhouse:{n}", _unit_vector(n)) for n in range(300)])
+    db.commit()
+
+    found = search_candidates(db, _unit_vector(5), "agents", pool=150)
+
+    with_vector = [c for c in found if c.vector_distance is not None]
+    assert len(with_vector) == 150  # the full pool comes back
+    best = min(with_vector, key=lambda c: c.vector_distance)
+    assert best.uid == "greenhouse:5"
+    assert [c.uid for c in found if c.keyword_score] == ["greenhouse:5"]
+
+
+def test_find_matches_end_to_end(db):
+    from db.jobs_repo import save_embeddings
+    from matching.pipeline import find_matches
+    from memory.models import Dealbreaker, Preferences
+
+    jobs = [
+        make_job("1", company="Acme", description="LLM agents in Gurugram."),
+        make_job("2", company="Coinco", description="Crypto exchange agents."),
+    ]
+    upsert_jobs(db, jobs, RUN_1)
+    save_embeddings(db, [("greenhouse:1", _unit_vector(1)), ("greenhouse:2", _unit_vector(2))])
+    db.commit()
+    prefs = Preferences(
+        interests=["agents"],
+        dealbreakers=[Dealbreaker(kind="keyword", value="crypto", reason="no crypto")],
+        summary="Agent work.",
+    )
+
+    result = find_matches(db, prefs, embed_query=lambda text: _unit_vector(1))
+
+    assert [c.uid for c in result.shortlist] == ["greenhouse:1"]
+    assert result.excluded[0].reason == "mentions crypto (no crypto)"
+    assert result.searched == 2
