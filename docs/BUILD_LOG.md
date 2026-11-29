@@ -1,5 +1,7 @@
 # Build log: how Career Agent Lite was built, step by step
 
+> **Folder layout:** Python code lives in `backend/` (run every `python -m ...`, `pytest` and `uvicorn` command from inside `backend/`), the React app in `frontend/`.
+
 Written so I can explain every decision in an interview. Each step: **what**, **how**,
 **why this way**, and **questions an interviewer may ask**.
 
@@ -314,6 +316,15 @@ every later check would trust the wrong text.
 - **Privacy note:** the demo has no login; the user id in the URL is the only key. Anyone
   who knows a user id could download that person's tailored resume with contact details.
   For the public demo, use fictional test resumes; real use needs authentication.
+
+## Step 18. Repository layout: `backend/` and `frontend/`
+- One folder per deployable part: Render builds `backend/` (Docker), Vercel builds
+  `frontend/`. `.github/workflows/` stays at the root because GitHub only looks there.
+- Moved with `git mv`, so GitHub shows renames and `git log --follow` keeps history.
+- No import changes: commands run from inside `backend/`, so `from db.connection ...`
+  still resolves. CI uses `working-directory: backend`.
+- Considered wrapping everything in one package (`backend/app/...`): common in larger
+  projects, but it would change imports in ~40 files for no benefit at this size.
 
 ---
 

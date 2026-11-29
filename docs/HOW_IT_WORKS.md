@@ -1,5 +1,7 @@
 # How Career Agent Lite works (study notes for interviews)
 
+> **Folder layout:** Python code lives in `backend/` (run every `python -m ...`, `pytest` and `uvicorn` command from inside `backend/`), the React app in `frontend/`.
+
 ## Pipeline
 1. **Ingestion** (`ingestion/`): Greenhouse + Lever public APIs -> one `Job` format ->
    tech-role filter -> upsert into Postgres. Jobs no longer listed become inactive

@@ -1,5 +1,7 @@
 # Frontend (React + Vite): how it works
 
+> **Folder layout:** Python code lives in `backend/` (run every `python -m ...`, `pytest` and `uvicorn` command from inside `backend/`), the React app in `frontend/`.
+
 ## Why Vite + React, plain CSS, no extra libraries
 - **Vite**: dev server with instant reload (`npm run dev`) and a production bundler
   (`npm run build` -> static files in `dist/`, ~72 KB gzipped). Static files are free to

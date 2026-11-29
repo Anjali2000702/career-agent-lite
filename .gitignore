@@ -13,10 +13,11 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 
-# --- Local data dumps (we keep data in the database) ---
-data/raw/
-# Your resume and other personal files: never committed
-data/private/
+# --- Local data dumps and personal files: never committed ---
+# A pattern with a "/" in the middle only matches from the repo root;
+# "**/" makes it match at any depth (e.g. backend/data/private/).
+**/data/raw/
+**/data/private/
 
 # --- Frontend build output and dependencies (added later) ---
 node_modules/

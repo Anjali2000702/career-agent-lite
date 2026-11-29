@@ -30,6 +30,10 @@ jobs:
     env:
       TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
 
+    defaults:
+      run:
+        working-directory: backend  # all Python commands run from backend/
+
     steps:
       - name: Check out the code
         uses: actions/checkout@v6
@@ -39,7 +43,7 @@ jobs:
         with:
           python-version: "3.13"
           cache: pip  # reuse downloaded packages between runs (faster)
-          cache-dependency-path: requirements-dev.txt
+          cache-dependency-path: backend/requirements-dev.txt
 
       - name: Install dependencies
         run: pip install -r requirements-dev.txt
