@@ -9,3 +9,9 @@ python-dotenv>=1.0
 
 # Validates and structures data (job records, user preferences)
 pydantic>=2.7
+
+# PostgreSQL driver. [binary] ships a pre-built version, so nothing needs compiling.
+psycopg[binary]>=3.2
+
+# Lets psycopg send and receive pgvector embedding columns as Python lists/arrays
+pgvector>=0.3
