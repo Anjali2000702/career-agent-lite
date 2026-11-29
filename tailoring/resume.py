@@ -1,6 +1,8 @@
 """Read a resume written in simple markdown into skills and numbered bullets.
 
 Format (see data/private/resume.md):
+    # Your Name                      (optional: used in the downloaded resume)
+    email | phone | links            (optional: any lines before the first ##)
     ## Skills
     - Category: item, item, item
     ## Project: Name | Tech
@@ -19,6 +21,8 @@ class Bullet:
 
 @dataclass
 class Resume:
+    name: str = ""
+    contact: list[str] = field(default_factory=list)  # lines under the name
     skills: dict[str, list[str]] = field(default_factory=dict)  # category -> items
     bullets: list[Bullet] = field(default_factory=list)
     raw: str = ""
@@ -33,7 +37,11 @@ def parse_resume(markdown: str) -> Resume:
     section = ""
     for line in markdown.splitlines():
         stripped = line.strip()
-        if stripped.startswith("## "):
+        if stripped.startswith("# ") and not section and not resume.name:
+            resume.name = stripped[2:].strip()
+        elif stripped and not section and not stripped.startswith("#") and resume.name:
+            resume.contact.append(stripped)
+        elif stripped.startswith("## "):
             section = stripped[3:].strip()
         elif stripped.startswith("- ") and section:
             text = stripped[2:].strip()

@@ -30,9 +30,10 @@ The LLM may reword and reorder. It may never add a skill, tool, number or claim.
   the bullets worth changing, a skills order and a headline (structured output).
 - **Grounding check (`tailoring/grounding.py`) is plain code, not another LLM**:
   - *New numbers*: any number in the rewrite that isn't in the original bullet.
-  - *Copied tools*: skill-like words in the rewrite (internal capitals like PyTorch,
+  - *Added tools*: skill-like words in the rewrite (internal capitals like PyTorch,
     all-caps like AWS, symbols like C++, or capitalised non-common words like
-    Kubernetes) that appear in the job but nowhere in the resume.
+    Kubernetes) that the resume never mentions, whether copied from the job or
+    invented by the model.
   - *Skills*: each tailored skill must already exist in the resume's skills.
 - Anything failing is **not used** and is listed with the reason on the review page.
 - Why code, not an LLM checker: a second LLM can make the same mistake. A rule that

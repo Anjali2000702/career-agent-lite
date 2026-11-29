@@ -207,3 +207,54 @@ def test_get_job(api):
     client, _ = api
     assert client.get("/jobs/greenhouse:1").json()["title"] == "ML Engineer"
     assert client.get("/jobs/nope:9").status_code == 404
+
+
+def test_root_redirects_to_docs():
+    app = create_app(pool=object(), services=Services(None, None))
+    with TestClient(app) as client:
+        response = client.get("/", follow_redirects=False)
+    assert response.status_code == 307
+    assert response.headers["location"] == "/docs"
+
+
+@needs_db
+def test_document_download_rechecks_what_the_browser_sends(api):
+    import io
+
+    from pypdf import PdfReader
+
+    client, _ = api
+    client.put("/users/anjali/resume", json={"markdown": "# Anjali\n" + RESUME})
+    tampered = {
+        "job_uid": "greenhouse:1",
+        "format": "pdf",
+        "headline": "Python engineer.",
+        "skills": ["Python", "Kubernetes"],  # Kubernetes is not in the resume
+        "edits": [{"bullet_id": "B1", "rewritten": "Built a RAG assistant with PyTorch on AWS."}],
+    }
+    response = client.post("/users/anjali/tailor/document", json=tampered)
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "application/pdf"
+    assert 'filename="resume_Acme.pdf"' in response.headers["content-disposition"]
+    text = PdfReader(io.BytesIO(response.content)).pages[0].extract_text()
+    assert "Anjali" in text
+    assert "Kubernetes" not in text and "PyTorch" not in text  # re-checked and dropped
+
+    word = client.post("/users/anjali/tailor/document", json={**tampered, "format": "docx"})
+    assert word.status_code == 200 and word.content[:2] == b"PK"  # .docx is a zip file
+
+
+@needs_db
+def test_document_requires_resume_and_known_job(api):
+    client, _ = api
+    body = {"job_uid": "greenhouse:1", "format": "pdf"}
+    assert client.post("/users/nobody/tailor/document", json=body).status_code == 400
+    client.put("/users/anjali/resume", json={"markdown": RESUME})
+    assert (
+        client.post("/users/anjali/tailor/document", json={**body, "job_uid": "x:1"}).status_code
+        == 404
+    )
+    assert (
+        client.post("/users/anjali/tailor/document", json={**body, "format": "txt"}).status_code
+        == 422
+    )

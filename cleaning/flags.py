@@ -8,7 +8,9 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import datetime
 
-STALE_AFTER_DAYS = 60  # most real roles fill or close within two months
+# Chosen from our data: median job age 71 days, 75th percentile 171, 90th 432.
+# 60 days flagged 54% of jobs (noise); 180 flags roughly the oldest quarter.
+STALE_AFTER_DAYS = 180
 MASS_POSTED_AT = 3  # this many identical postings at once looks like resume collecting
 VAGUE_UNDER_CHARS = 600  # real roles describe the work
 REPOSTED_WITHIN_DAYS = 120  # a closed role reappearing within this window

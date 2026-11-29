@@ -12,18 +12,21 @@ from collections import Counter
 from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, UploadFile
+from fastapi.responses import RedirectResponse, Response
 from psycopg_pool import ConnectionPool
 
 from api.ratelimit import client_key
 from api.schemas import (
     ChatIn,
     ChatOut,
+    DocumentIn,
     EditOut,
     JobOut,
     Pick,
     PreferencesOut,
     RecommendationsOut,
+    ResumeImportOut,
     ResumeIn,
     ResumeOut,
     SetAside,
@@ -39,8 +42,10 @@ from matching.models import Candidate
 from matching.pipeline import find_matches
 from memory.extract import describe_changes, update_preferences
 from memory.models import Preferences
+from tailoring.document import build_document, render_docx, render_pdf
+from tailoring.pdf_import import MAX_BYTES, PdfImportError, ResumeDraft, import_resume_pdf
 from tailoring.resume import parse_resume
-from tailoring.tailor import TailoredDraft, tailor_resume, to_markdown
+from tailoring.tailor import BulletEdit, TailoredDraft, check_draft, tailor_resume, to_markdown
 
 router = APIRouter()
 
@@ -75,6 +80,12 @@ def job_out(candidate: Candidate) -> JobOut:
         url=candidate.url,
         warnings=candidate.warnings,
     )
+
+
+@router.get("/", include_in_schema=False)
+def root() -> RedirectResponse:
+    """Opening the API's address in a browser shows the interactive docs."""
+    return RedirectResponse("/docs")
 
 
 @router.get("/health")
@@ -119,6 +130,34 @@ def put_resume(user_id: UserId, body: ResumeIn, pool: Pool) -> ResumeOut:
     with pool.connection() as connection:
         save_resume(connection, user_id, body.markdown)
     return ResumeOut(skills=len(resume.all_skills), bullets=len(resume.bullets))
+
+
+@router.post(
+    "/users/{user_id}/resume/pdf",
+    response_model=ResumeImportOut,
+    dependencies=[Depends(limit_llm)],
+)
+def import_resume(user_id: UserId, file: UploadFile, services: Svc) -> ResumeImportOut:
+    """Read a PDF resume into our format. Returns it for review; it is NOT saved here.
+
+    The user checks (and can edit) the result, then saves it with PUT /resume.
+    """
+    data = file.file.read(MAX_BYTES + 1)  # read one byte extra to detect "too big"
+
+    def generate(system: str, prompt: str) -> ResumeDraft:
+        return services.generate(system, prompt, ResumeDraft, 0.0)
+
+    try:
+        markdown, unverified = import_resume_pdf(data, generate)
+    except PdfImportError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    resume = parse_resume(markdown)
+    return ResumeImportOut(
+        markdown=markdown,
+        unverified=unverified,
+        skills=len(resume.all_skills),
+        bullets=len(resume.bullets),
+    )
 
 
 @router.get(
@@ -203,6 +242,49 @@ def tailor(user_id: UserId, body: TailorIn, pool: Pool, services: Svc) -> Tailor
         rejected_skills=result.rejected_skills,
         edits=[EditOut(**vars(edit)) for edit in result.edits],
         markdown=to_markdown(result, title, company),
+    )
+
+
+DOCUMENT_TYPES = {
+    "pdf": "application/pdf",
+    "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+}
+
+
+@router.post("/users/{user_id}/tailor/document")
+def tailored_document(user_id: UserId, body: DocumentIn, pool: Pool) -> Response:
+    """Download the tailored resume the user reviewed, as PDF or Word.
+
+    No AI call: the content comes from the request. But the browser is never trusted,
+    so the same grounding check runs again here; anything that fails is left out.
+    """
+    with pool.connection() as connection:
+        resume_md = load_resume(connection, user_id)
+        row = connection.execute(
+            "SELECT title, company, description FROM jobs WHERE uid = %s", (body.job_uid,)
+        ).fetchone()
+    if not resume_md:
+        raise HTTPException(status_code=400, detail="Save your resume first.")
+    if row is None:
+        raise HTTPException(status_code=404, detail="Job not found.")
+    title, company, description = row
+
+    resume = parse_resume(resume_md)
+    draft = TailoredDraft(
+        headline=body.headline or "",
+        skills=body.skills,
+        edits=[BulletEdit(bullet_id=e.bullet_id, rewritten=e.rewritten) for e in body.edits],
+    )
+    checked = check_draft(draft, resume, key_parts(description))
+    document = build_document(resume, checked)
+    content = render_pdf(document) if body.format == "pdf" else render_docx(document)
+
+    safe_company = "".join(c for c in company if c.isalnum()) or "job"
+    filename = f"resume_{safe_company}.{body.format}"
+    return Response(
+        content=content,
+        media_type=DOCUMENT_TYPES[body.format],
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
 
 

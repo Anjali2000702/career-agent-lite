@@ -45,7 +45,7 @@ def test_same_title_in_different_cities_is_not_a_duplicate():
 
 def test_stale_vague_and_mass_posted_flags():
     jobs = [facts(f"m{n}", days_ago=n + 1) for n in range(3)]  # 3 identical postings
-    jobs.append(facts("old", title="Data Engineer", days_ago=90))
+    jobs.append(facts("old", title="Data Engineer", days_ago=200))
     jobs.append(facts("short", title="ML Engineer", description="Join us!"))
     flags = compute_flags(jobs, NOW)
     assert "mass_posted" in flags["m0"].ghost_flags
@@ -62,7 +62,7 @@ def test_reposted_role_is_flagged():
 
 
 def test_board_date_missing_falls_back_to_first_seen():
-    job = facts("x", days_ago=None, first_seen_days_ago=70)
+    job = facts("x", days_ago=None, first_seen_days_ago=200)
     assert compute_flags([job], NOW)["x"].ghost_flags == ["stale"]
 
 

@@ -25,3 +25,13 @@ uvicorn[standard]>=0.30
 
 # Keeps a few database connections open and reuses them across requests
 psycopg-pool>=3.2
+
+# Reads text out of uploaded PDF resumes (pure Python, no system tools needed)
+pypdf>=5
+
+# Lets FastAPI receive file uploads (multipart/form-data)
+python-multipart>=0.0.9
+
+# Generate the tailored resume as a PDF and as a Word (.docx) file
+reportlab>=4.0
+python-docx>=1.1
