@@ -258,3 +258,18 @@ def test_document_requires_resume_and_known_job(api):
         client.post("/users/anjali/tailor/document", json={**body, "format": "txt"}).status_code
         == 422
     )
+
+
+def test_rate_limit_key_ignores_ips_the_client_made_up():
+    from starlette.requests import Request
+
+    from api.ratelimit import client_key
+
+    def request_with(header):
+        scope = {"type": "http", "headers": [(b"x-forwarded-for", header.encode())],
+                 "client": ("10.0.0.1", 1234)}  # fmt: skip
+        return Request(scope)
+
+    # The client sent "6.6.6.6"; Render's proxy appended the real address last.
+    assert client_key(request_with("6.6.6.6, 203.0.113.7")) == "203.0.113.7"
+    assert client_key(request_with("203.0.113.7")) == "203.0.113.7"

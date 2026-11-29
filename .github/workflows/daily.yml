@@ -1,0 +1,33 @@
+# Nightly refresh: fetch new jobs, embed them, recompute duplicate/ghost flags.
+# Runs on GitHub's servers (free for public repos), so nothing needs to stay running.
+name: Daily job refresh
+
+on:
+  schedule:
+    - cron: "30 20 * * *"  # 20:30 UTC = 02:00 IST, every day
+  workflow_dispatch:  # adds a "Run workflow" button on the Actions page
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60  # embedding pauses for rate limits; never run forever
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - run: pip install -r requirements.txt
+
+      - name: Fetch, embed, flag
+        run: python -m pipeline.daily
+        env:
+          # Stored in GitHub: Settings -> Secrets and variables -> Actions. Never in code.
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}

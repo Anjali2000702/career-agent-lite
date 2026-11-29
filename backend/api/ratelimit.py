@@ -35,8 +35,13 @@ class RateLimiter:
 
 
 def client_key(request: Request) -> str:
-    """The caller's IP. Behind a proxy (Render), the real IP is in X-Forwarded-For."""
+    """The caller's IP. Behind a proxy (Render), it's in the X-Forwarded-For header.
+
+    Use the LAST address, not the first: a client can send its own X-Forwarded-For
+    with any fake IPs, and the proxy appends the real address at the end. Trusting the
+    first entry would let anyone bypass the rate limit with a new fake IP per request.
+    """
     forwarded = request.headers.get("x-forwarded-for")
     if forwarded:
-        return forwarded.split(",")[0].strip()
+        return forwarded.split(",")[-1].strip()
     return request.client.host if request.client else "unknown"

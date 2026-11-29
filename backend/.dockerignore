@@ -1,0 +1,10 @@
+# Files Docker must NOT copy into the image: secrets, private data, caches, dev-only files.
+.env
+data/
+tests/
+**/__pycache__/
+.pytest_cache/
+.ruff_cache/
+requirements-dev.txt
+Dockerfile
+.dockerignore

@@ -326,10 +326,27 @@ every later check would trust the wrong text.
 - Considered wrapping everything in one package (`backend/app/...`): common in larger
   projects, but it would change imports in ~40 files for no benefit at this size.
 
+## Step 19. Deployment and CD
+- **Dockerfile** (`backend/`): `python:3.13-slim`; dependencies installed before copying
+  code (layer caching: code-only changes rebuild in seconds); non-root user; listens on
+  Render's `$PORT`. `.dockerignore` keeps `.env`, `data/`, tests and caches out of the image.
+- **CI `docker` job**: builds the image and starts it with dummy settings, then polls
+  `/health`. Works without a database because the pool connects in the background and
+  `/health` never queries it.
+- **CD**: Render's Auto-Deploy = *After CI Checks Pass*: Render deploys only if every
+  GitHub check on the commit passes (and never if no checks are found). No deploy-hook
+  scripting needed.
+- **Nightly refresh**: `.github/workflows/daily.yml`, cron 20:30 UTC (02:00 IST) plus a
+  manual "Run workflow" button; secrets from GitHub Actions secrets; 60-minute timeout.
+- **Security fix found while preparing deployment**: the rate limiter used the FIRST
+  `X-Forwarded-For` address, which the client controls; a new fake IP per request would
+  bypass the limit. Now it uses the LAST address, the one appended by Render's proxy.
+- Steps for Render, Vercel, CORS and secrets: `docs/DEPLOY.md`.
+
 ---
 
 ## Numbers to remember
 - 17 companies, ~5,000 postings fetched, ~1,335 tech roles kept.
 - 768-dimension embeddings; ~1,000 embeddings/day on the free quota; resumable.
 - Search pool 200 + 200, shortlist 20, show up to 5.
-- 140 automated tests (with database), plus a frontend build, all run in CI.
+- 141 automated tests (with database), a frontend build and a Docker build + smoke test, all in CI.

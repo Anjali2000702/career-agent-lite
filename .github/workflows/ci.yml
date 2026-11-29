@@ -79,3 +79,29 @@ jobs:
 
       - name: Build
         run: npm run build
+
+  docker:
+    # Builds the production image and checks the server actually starts.
+    # Render deploys only when ALL jobs here pass ("After CI Checks Pass").
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v6
+
+      - name: Build the image
+        run: docker build -t career-agent-api backend
+
+      - name: Start a container and call /health
+        run: |
+          # Dummy settings: enough for the app to start. /health never touches the
+          # database or Gemini, so no real secrets are needed here.
+          docker run -d --name api -p 8000:8000 \
+            -e DATABASE_URL=postgresql://ci:ci@localhost:5432/ci \
+            -e GEMINI_API_KEY=ci-dummy-key \
+            -e GEMINI_TEXT_MODEL=ci-dummy-model \
+            career-agent-api
+          for attempt in $(seq 1 20); do
+            if curl -fsS http://localhost:8000/health; then echo; echo "Server is up"; exit 0; fi
+            sleep 2
+          done
+          echo "Server did not start. Logs:"; docker logs api; exit 1
