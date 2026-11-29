@@ -1,5 +1,6 @@
 """Save jobs to the database and keep their status up to date."""
 
+from dataclasses import dataclass
 from datetime import datetime
 
 import psycopg
@@ -72,3 +73,41 @@ def count_jobs(connection: psycopg.Connection) -> dict[str, int]:
         "count(*) FILTER (WHERE embedding IS NOT NULL) FROM jobs"
     ).fetchone()
     return {"total": total, "active": active, "embedded": embedded}
+
+
+@dataclass
+class JobToEmbed:
+    uid: str
+    text_fields: dict  # the arguments for embeddings.job_text.build_job_text
+
+
+def fetch_jobs_to_embed(connection: psycopg.Connection, limit: int) -> list[JobToEmbed]:
+    """Active jobs that still need an embedding (new, or text changed)."""
+    rows = connection.execute(
+        "SELECT uid, title, company, location, workplace_type, departments, description "
+        "FROM jobs WHERE is_active AND embedding IS NULL ORDER BY uid LIMIT %s",
+        (limit,),
+    ).fetchall()
+    return [
+        JobToEmbed(
+            uid=uid,
+            text_fields={
+                "title": title,
+                "company": company,
+                "location": location,
+                "workplace_type": workplace_type,
+                "departments": departments,
+                "description": description,
+            },
+        )
+        for uid, title, company, location, workplace_type, departments, description in rows
+    ]
+
+
+def save_embeddings(connection: psycopg.Connection, items: list[tuple[str, list[float]]]) -> None:
+    """Store each job's embedding vector."""
+    with connection.cursor() as cursor:
+        cursor.executemany(
+            "UPDATE jobs SET embedding = %s::vector WHERE uid = %s",
+            [(vector, uid) for uid, vector in items],
+        )

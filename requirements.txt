@@ -15,3 +15,6 @@ psycopg[binary]>=3.2
 
 # Lets psycopg send and receive pgvector embedding columns as Python lists/arrays
 pgvector>=0.3
+
+# Google's official SDK for the Gemini API (embeddings now, LLM calls later)
+google-genai>=1.0

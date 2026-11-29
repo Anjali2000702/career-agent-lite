@@ -89,3 +89,58 @@ def test_keyword_search_column_is_filled_automatically(db):
         ("kubernetes",),
     ).fetchone()[0]
     assert found == 1
+
+
+def test_fetch_and_save_embeddings(db):
+    from db.jobs_repo import fetch_jobs_to_embed, save_embeddings
+
+    upsert_jobs(db, [make_job("1"), make_job("2")], RUN_1)
+    rows = fetch_jobs_to_embed(db, limit=10)
+    assert [row.uid for row in rows] == ["greenhouse:1", "greenhouse:2"]
+    assert rows[0].text_fields["title"] == "Backend Engineer"
+
+    save_embeddings(db, [("greenhouse:1", [0.5] * 768)])
+    assert [row.uid for row in fetch_jobs_to_embed(db, limit=10)] == ["greenhouse:2"]
+    assert count_jobs(db)["embedded"] == 1
+
+
+def test_embedding_loop_never_waits_inside_an_open_transaction(db):
+    """Regression test: Neon kills transactions left idle during slow API calls."""
+    from psycopg.pq import TransactionStatus
+
+    from embeddings.embed_jobs import embed_pending_jobs
+    from embeddings.gemini import TokenBudget
+
+    upsert_jobs(db, [make_job(str(n)) for n in range(25)], RUN_1)
+    db.commit()
+    statuses = []
+
+    def fake_embed(texts):
+        statuses.append(db.info.transaction_status)
+        return [[1.0] + [0.0] * 767 for _ in texts]
+
+    done = embed_pending_jobs(db, fake_embed, TokenBudget(10**9), limit=None)
+
+    assert done == 25
+    assert statuses and all(s == TransactionStatus.IDLE for s in statuses)
+    assert count_jobs(db)["embedded"] == 25
+
+
+def test_embedding_loop_stops_cleanly_on_quota(db):
+    from embeddings.embed_jobs import embed_pending_jobs
+    from embeddings.gemini import QuotaExhaustedError, TokenBudget
+
+    upsert_jobs(db, [make_job(str(n)) for n in range(25)], RUN_1)
+    db.commit()
+    calls = []
+
+    def embed_then_quota(texts):
+        calls.append(len(texts))
+        if len(calls) > 1:
+            raise QuotaExhaustedError("daily quota")
+        return [[1.0] + [0.0] * 767 for _ in texts]
+
+    done = embed_pending_jobs(db, embed_then_quota, TokenBudget(10**9))
+
+    assert done == 20  # first batch saved, second stopped by the quota
+    assert count_jobs(db)["embedded"] == 20
