@@ -1,8 +1,9 @@
 # --- Virtual environment (rebuilt from requirements.txt) ---
 career-agent-env/
 
-# --- Secrets: never commit real keys ---
+# --- Secrets and personal settings: never commit ---
 .env
+*.local
 
 # --- Python cache files ---
 __pycache__/

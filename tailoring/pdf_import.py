@@ -47,9 +47,10 @@ Return:
 - "name": the person's name.
 - "contact": each contact item exactly as written (email, phone, LinkedIn, GitHub,
   portfolio), one item per entry.
-- "education": one line per degree or school, containing everything the resume says
-  about it (degree, institution, location, years, grade), each part copied exactly and
-  separated by " | ".
+- "education": one line per degree or school: degree | institution | location | years |
+  grade. Each part copied exactly, with " | " between parts. PDF text often glues
+  neighbouring columns together (e.g. "Pune Pune, Maharashtra" is the institution's
+  last word followed by its location); split them into separate parts.
 - "skills": skill groups exactly as listed in the resume (category + items).
 - "sections": one section per project, job, research item or achievement list, each with
   a short title (e.g. "Project: <name> | <tech>", "Experience: <role> at <company>",
