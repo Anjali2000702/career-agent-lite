@@ -17,14 +17,11 @@ LOCATION_ALIASES = {
     "chennai": ["chennai", "madras"],
 }
 
-# Remote jobs only count if they're open to someone in India.
-# Many "remote" roles are limited to one country (e.g. "Remote - United States").
+# Remote jobs only count if they're open to someone in India. Many "remote" roles are
+# limited to one place, e.g. "Remote - United States" or "Remote - Toronto".
 REMOTE_OPEN_TO_INDIA = re.compile(r"india|apac|asia|anywhere|worldwide|global", re.IGNORECASE)
-OTHER_COUNTRY = re.compile(
-    r"united states|\busa?\b|canada|united kingdom|\buk\b|ireland|germany|france|"
-    r"netherlands|spain|brazil|mexico|australia|japan|singapore|poland|israel",
-    re.IGNORECASE,
-)
+# What's left of a location after removing these is a place name (a limit).
+REMOTE_FILLER = re.compile(r"remote|work from home|wfh|[\s,;/()\-\u2013\u2014|]+", re.IGNORECASE)
 
 TOO_SENIOR = re.compile(
     r"\bsenior\b|\bsr\.?\b|\bstaff\b|\bprincipal\b|\blead\b|\bmanager\b|"
@@ -44,10 +41,15 @@ def is_remote(candidate: Candidate) -> bool:
 
 
 def remote_open_to_india(candidate: Candidate) -> bool:
+    """True for "Remote - India", "Remote, APAC" or plain "Remote".
+
+    False when any other place is named ("Remote - Toronto", "New York, NY"),
+    because that names where the remote worker must live.
+    """
     location = candidate.location or ""
     if REMOTE_OPEN_TO_INDIA.search(location):
         return True
-    return not OTHER_COUNTRY.search(location)  # plain "Remote" with no country
+    return REMOTE_FILLER.sub("", location) == ""
 
 
 def contains_word(text: str, phrase: str) -> bool:
@@ -91,7 +93,10 @@ def exclusion_reason(prefs: Preferences, job: Candidate) -> str | None:
         if not in_preferred_place and not remote_ok:
             return f"location {location or 'unknown'} is not in your preferred places"
 
-    if prefs.workplace_types and job.workplace_type:
+    # With locations, "remote" only *adds* remote jobs ("Remote or Bengaluru" means any
+    # role in Bengaluru, or a remote role), so the workplace check applies only without
+    # locations. To rule out on-site everywhere, the user states it as a dealbreaker.
+    if not prefs.locations and prefs.workplace_types and job.workplace_type:
         if job.workplace_type not in prefs.workplace_types:
             return f"{job.workplace_type} role, you want {'/'.join(prefs.workplace_types)}"
 

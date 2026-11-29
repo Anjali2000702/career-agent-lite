@@ -40,6 +40,10 @@ def test_no_location_preference_means_no_location_rule():
         ("Remote, APAC", True),
         ("Remote - United States", False),
         ("Remote, Canada", False),
+        # Real cases from our data that slipped through the first version:
+        ("Remote - Toronto", False),
+        ("New York, NY, Toronto", False),
+        ("New York, NY, Boston, MA", False),
     ],
 )
 def test_remote_jobs_must_be_open_to_india(location, allowed):
@@ -76,6 +80,24 @@ def test_intern_search_sets_aside_senior_titles():
     assert exclusion_reason(prefs, job(title="Senior ML Engineer"))
     assert exclusion_reason(prefs, job(title="Staff Software Engineer"))
     assert exclusion_reason(prefs, job(title="Machine Learning Intern")) is None
+
+
+def test_remote_or_city_keeps_onsite_jobs_in_that_city():
+    """Real case: "Remote or Bengaluru" must not set aside on-site Bengaluru jobs."""
+    prefs = Preferences(locations=["Bengaluru"], workplace_types=["remote"])
+    assert exclusion_reason(prefs, job(location="Bengaluru, India", workplace="onsite")) is None
+    assert exclusion_reason(prefs, job(location="Bengaluru", workplace="hybrid")) is None
+    assert exclusion_reason(prefs, job(location="Remote - India", workplace="remote")) is None
+    assert exclusion_reason(prefs, job(location="Pune", workplace="onsite"))
+
+
+def test_onsite_dealbreaker_still_rules_out_onsite_in_preferred_city():
+    prefs = Preferences(
+        locations=["Bengaluru"],
+        workplace_types=["remote", "hybrid"],
+        dealbreakers=[Dealbreaker(kind="workplace_type", value="onsite", reason="no onsite")],
+    )
+    assert exclusion_reason(prefs, job(location="Bengaluru", workplace="onsite"))
 
 
 def test_unknown_workplace_type_is_not_excluded():
