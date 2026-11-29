@@ -1,5 +1,6 @@
 """The common Job format that every job source is converted into."""
 
+import hashlib
 from datetime import datetime
 
 from pydantic import BaseModel, Field
@@ -24,3 +25,9 @@ class Job(BaseModel):
     def uid(self) -> str:
         """A globally unique key, since two sites can reuse the same ID."""
         return f"{self.source}:{self.source_id}"
+
+    @property
+    def content_hash(self) -> str:
+        """Fingerprint of the text we embed. If it changes, the job needs a new embedding."""
+        text = f"{self.title}\n{self.description}"
+        return hashlib.sha256(text.encode("utf-8")).hexdigest()
