@@ -13,14 +13,25 @@ from fastapi import HTTPException, Request
 
 
 class RateLimiter:
-    def __init__(self, max_calls: int, per_seconds: float, clock=time.monotonic):
+    def __init__(
+        self, max_calls: int, per_seconds: float, clock=time.monotonic, max_clients: int = 1000
+    ):
         self.max_calls = max_calls
         self.per_seconds = per_seconds
         self.clock = clock
+        self.max_clients = max_clients  # sweep old entries once this many IPs are tracked
         self.calls: dict[str, deque[float]] = defaultdict(deque)
+
+    def _sweep(self, now: float) -> None:
+        """Forget clients with no calls in the current window, so memory can't grow forever."""
+        quiet = [k for k, q in self.calls.items() if not q or now - q[-1] >= self.per_seconds]
+        for key in quiet:
+            del self.calls[key]
 
     def check(self, key: str) -> None:
         now = self.clock()
+        if len(self.calls) >= self.max_clients:
+            self._sweep(now)
         recent = self.calls[key]
         while recent and now - recent[0] >= self.per_seconds:
             recent.popleft()

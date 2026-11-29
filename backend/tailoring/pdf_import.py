@@ -12,7 +12,6 @@ from collections.abc import Callable
 
 from pydantic import BaseModel, Field
 from pypdf import PdfReader
-from pypdf.errors import PdfReadError
 
 MAX_BYTES = 2 * 1024 * 1024  # 2 MB is plenty for a text resume
 MAX_PAGES = 5
@@ -77,11 +76,13 @@ def extract_pdf_text(data: bytes) -> tuple[str, int]:
     try:
         reader = PdfReader(io.BytesIO(data))
         pages = len(reader.pages)
-        if pages > MAX_PAGES:
-            raise PdfImportError(f"The PDF has {pages} pages; a resume should be at most 5.")
-        text = "\n".join(page.extract_text() or "" for page in reader.pages)
-    except PdfReadError as error:
-        raise PdfImportError("The PDF could not be read. Is it damaged?") from error
+        text = "\n".join(page.extract_text() or "" for page in reader.pages[:MAX_PAGES])
+    except Exception as error:  # damaged or encrypted PDFs raise many different errors
+        raise PdfImportError(
+            "The PDF could not be read. Is it damaged or password-protected?"
+        ) from error
+    if pages > MAX_PAGES:
+        raise PdfImportError(f"The PDF has {pages} pages; a resume should be at most 5.")
     if len(text.strip()) < MIN_TEXT_CHARS:
         raise PdfImportError(
             "Almost no text found. If this is a scanned image, export the resume as a "

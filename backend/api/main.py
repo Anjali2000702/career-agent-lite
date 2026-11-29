@@ -8,7 +8,6 @@ import logging
 import os
 from contextlib import asynccontextmanager
 
-import pydantic
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -20,6 +19,7 @@ from api.routes import router
 from api.services import Services, gemini_services
 from db.connection import get_database_url
 from embeddings.gemini import QuotaExhaustedError
+from llm.gemini_text import ModelOutputError
 
 logger = logging.getLogger(__name__)
 
@@ -61,7 +61,8 @@ def create_app(
     )
     app.state.llm_limiter = llm_limiter or RateLimiter(max_calls=10, per_seconds=60)
 
-    origins = os.getenv("ALLOWED_ORIGINS", "http://localhost:5173").split(",")
+    raw_origins = os.getenv("ALLOWED_ORIGINS", "http://localhost:5173")
+    origins = [o.strip() for o in raw_origins.split(",") if o.strip()]
     app.add_middleware(
         CORSMiddleware,
         allow_origins=[o.strip() for o in origins if o.strip()],
@@ -73,11 +74,13 @@ def create_app(
     async def quota_used_up(request: Request, error: QuotaExhaustedError):
         return JSONResponse(
             status_code=503,
-            content={"detail": "The AI quota is used up for today. Please try again later."},
+            content={"detail": "The AI service is busy or out of quota. Please try again later."},
         )
 
-    @app.exception_handler(pydantic.ValidationError)
-    async def bad_model_output(request: Request, error: pydantic.ValidationError):
+    # Only errors from the model's answer become 502. Our own validation bugs must not be
+    # disguised as "the AI returned an invalid answer".
+    @app.exception_handler(ModelOutputError)
+    async def bad_model_output(request: Request, error: ModelOutputError):
         logger.warning("Model returned invalid output: %s", error)
         return JSONResponse(
             status_code=502,

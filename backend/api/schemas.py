@@ -1,7 +1,7 @@
 """Request and response shapes. FastAPI validates them and documents them at /docs."""
 
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
@@ -94,8 +94,8 @@ class ResumeImportOut(BaseModel):
 
 
 class ApprovedEdit(BaseModel):
-    bullet_id: str
-    rewritten: str
+    bullet_id: str = Field(max_length=10)
+    rewritten: str = Field(max_length=1000)
 
 
 class DocumentIn(BaseModel):
@@ -104,5 +104,5 @@ class DocumentIn(BaseModel):
     job_uid: str = Field(min_length=3, max_length=200)
     format: Literal["pdf", "docx"]
     headline: str | None = Field(default=None, max_length=300)
-    skills: list[str] = Field(default_factory=list, max_length=60)
+    skills: list[Annotated[str, Field(max_length=100)]] = Field(default_factory=list, max_length=60)
     edits: list[ApprovedEdit] = Field(default_factory=list, max_length=60)

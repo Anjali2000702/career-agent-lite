@@ -36,6 +36,11 @@ frontend/
   Each panel keeps its own local state (input text, loading, error, result).
 - "Tailor my resume" on a match card calls `onTailor(job)` -> App sets `selectedJob`
   and switches to the Tailor tab. Data goes down as props; events come up as callbacks.
+- **Screens stay mounted once opened** (`visited` set in App, inactive ones get the
+  `hidden` attribute), so switching tabs never loses unsaved resume text, chat history or
+  a tailored result. Matches searches again only when `prefsVersion` changed (the chat
+  bumps it when preferences change), tracked with a `useRef`, because every search uses
+  rate-limit budget.
 - `key={userId}` on each panel: when the user id changes, React throws the old panel
   away and creates a fresh one, so no data from the previous user leaks into the screen.
 - The user id is remembered with `localStorage` (inside try/catch, because storage can

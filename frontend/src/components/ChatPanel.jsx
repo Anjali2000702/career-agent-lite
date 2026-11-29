@@ -3,7 +3,7 @@ import { api } from "../api.js";
 import { ErrorBox, Loading } from "./Notice.jsx";
 
 // Talk to the preference memory. Each reply shows the updated summary and what changed.
-export default function ChatPanel({ userId }) {
+export default function ChatPanel({ userId, onPreferencesChanged }) {
   const [summary, setSummary] = useState(""); // current saved preferences, in one sentence
   const [history, setHistory] = useState([]); // [{role: "you"|"agent", text, changes}]
   const [message, setMessage] = useState("");
@@ -36,6 +36,7 @@ export default function ChatPanel({ userId }) {
     try {
       const data = await api.chat(userId, text);
       setSummary(data.preferences.summary);
+      if (data.changes.length) onPreferencesChanged?.();
       setHistory((h) => [
         ...h,
         { role: "agent", text: data.preferences.summary, changes: data.changes },

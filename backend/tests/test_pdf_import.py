@@ -87,6 +87,11 @@ def test_extracts_text_from_a_pdf():
     assert "Repo Analyzer" in text and "Implemented a pipeline" in text
 
 
+def test_damaged_pdf_gets_a_clear_message():
+    with pytest.raises(PdfImportError, match="could not be read"):
+        extract_pdf_text(b"%PDF-1.4 this is not really a pdf at all")
+
+
 def test_rejects_non_pdf_and_nearly_empty_pdf():
     with pytest.raises(PdfImportError, match="doesn't look like a PDF"):
         extract_pdf_text(b"hello, this is a text file")

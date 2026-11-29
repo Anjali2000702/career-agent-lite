@@ -99,3 +99,5 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .download-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 16px; }
 button.secondary { background: #fff; color: var(--accent); }
 .small { font-size: 13px; }
+
+[hidden] { display: none !important; }

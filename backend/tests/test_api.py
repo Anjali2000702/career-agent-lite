@@ -273,3 +273,56 @@ def test_rate_limit_key_ignores_ips_the_client_made_up():
     # The client sent "6.6.6.6"; Render's proxy appended the real address last.
     assert client_key(request_with("6.6.6.6, 203.0.113.7")) == "203.0.113.7"
     assert client_key(request_with("203.0.113.7")) == "203.0.113.7"
+
+
+def test_rate_limiter_forgets_quiet_clients():
+    now = [0.0]
+    limiter = RateLimiter(max_calls=5, per_seconds=60, clock=lambda: now[0], max_clients=2)
+    limiter.check("a")
+    limiter.check("b")
+    now[0] = 120  # a minute later both are quiet; the table is full, so a sweep runs
+    limiter.check("c")
+    assert set(limiter.calls) == {"c"}
+
+
+@needs_db
+def test_model_output_error_becomes_502(api):
+    from llm.gemini_text import ModelOutputError
+
+    client, fake = api
+
+    def broken(system, prompt, schema, temperature):
+        raise ModelOutputError("bad json")
+
+    client.app.state.services.generate = broken
+    response = client.post("/users/anjali/chat", json={"message": "hi"})
+    assert response.status_code == 502
+    assert "invalid answer" in response.json()["detail"]
+
+
+@needs_db
+def test_old_cache_format_is_treated_as_a_miss(api):
+    import psycopg
+    from psycopg.types.json import Jsonb
+
+    from db.cache_repo import prefs_hash
+    from db.users_repo import load_preferences
+
+    client, _ = api
+    client.post("/users/anjali/chat", json={"message": "ML roles, no crypto"})
+    with psycopg.connect(TEST_DB_URL) as connection:
+        prefs = load_preferences(connection, "anjali")
+        connection.execute(
+            "INSERT INTO recommendation_cache (user_id, prefs_hash, payload) VALUES (%s, %s, %s)",
+            ("anjali", prefs_hash(prefs), Jsonb({"old": "shape"})),
+        )
+    response = client.get("/users/anjali/recommendations")
+    assert response.status_code == 200 and response.json()["cached"] is False
+
+
+@needs_db
+def test_document_rejects_oversized_input(api):
+    client, _ = api
+    body = {"job_uid": "greenhouse:1", "format": "pdf",
+            "edits": [{"bullet_id": "B1", "rewritten": "x" * 5000}]}  # fmt: skip
+    assert client.post("/users/anjali/tailor/document", json=body).status_code == 422

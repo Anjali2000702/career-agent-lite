@@ -12,6 +12,7 @@ from collections import Counter
 from datetime import UTC, datetime
 from typing import Annotated
 
+import pydantic
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, UploadFile
 from fastapi.responses import RedirectResponse, Response
 from psycopg_pool import ConnectionPool
@@ -40,6 +41,7 @@ from db.users_repo import load_preferences, load_resume, save_preferences, save_
 from matching.judge import Judgements, judge_shortlist, key_parts
 from matching.models import Candidate
 from matching.pipeline import find_matches
+from matching.retrieve import build_query_text
 from memory.extract import describe_changes, update_preferences
 from memory.models import Preferences
 from tailoring.document import build_document, render_docx, render_pdf
@@ -178,14 +180,19 @@ def recommendations(
     if not prefs.summary:
         raise HTTPException(status_code=404, detail="No preferences yet. Chat first.")
     if cached:
-        out = RecommendationsOut.model_validate(cached)
-        out.picks = out.picks[:limit]
-        out.cached = True
-        return out
+        try:
+            out = RecommendationsOut.model_validate(cached)
+        except pydantic.ValidationError:
+            out = None  # saved by an older version of the app: treat as a cache miss
+        if out is not None:
+            out.picks = out.picks[:limit]
+            out.cached = True
+            return out
 
+    # Embed the query BEFORE borrowing a connection: no pool slot held during the API call.
+    query_vector = services.embed_query(build_query_text(prefs))
     with pool.connection() as connection:
-        # find_matches embeds the query first, then searches and commits right after.
-        result = find_matches(connection, prefs, services.embed_query)
+        result = find_matches(connection, prefs, lambda _text: query_vector)
 
     def generate(system: str, prompt: str) -> Judgements:
         return services.generate(system, prompt, Judgements, 0.1)

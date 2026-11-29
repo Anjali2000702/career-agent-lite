@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
 import { ErrorBox, LabelBadge, Loading } from "./Notice.jsx";
 
 // Recommendations: a few jobs that fit, with reasons, plus what was set aside and why.
-export default function MatchesPanel({ userId, onTailor }) {
+export default function MatchesPanel({ userId, active, prefsVersion, onTailor }) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -24,9 +24,18 @@ export default function MatchesPanel({ userId, onTailor }) {
     [userId],
   );
 
+  // Which preferences version the shown results belong to (null = nothing loaded yet).
+  // A ref, not state: changing it shouldn't re-render anything.
+  const loadedVersion = useRef(null);
+
   useEffect(() => {
-    load(false); // cached result if fresh, so opening this tab is usually instant
-  }, [load]);
+    // Search when the tab is shown and the results are missing or out of date. Switching
+    // tabs without changing preferences costs nothing (each search uses rate-limit budget).
+    if (active && loadedVersion.current !== prefsVersion) {
+      loadedVersion.current = prefsVersion;
+      load(false); // the server's 12-hour cache makes unchanged preferences instant
+    }
+  }, [active, prefsVersion, load]);
 
   return (
     <section className="panel">

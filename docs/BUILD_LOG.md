@@ -343,10 +343,31 @@ every later check would trust the wrong text.
   bypass the limit. Now it uses the LAST address, the one appended by Render's proxy.
 - Steps for Render, Vercel, CORS and secrets: `docs/DEPLOY.md`.
 
+## Step 20. Full code review before deploying
+Read every file line by line, looking for production problems that tests don't cover.
+Each fix has a new test.
+
+| Problem | Why it matters | Fix |
+|---|---|---|
+| Any pydantic `ValidationError` became "the AI returned an invalid answer" (502) | Our own bugs, e.g. an old-format cache entry, were disguised; that user got 502 for 12 hours | Gemini wrapper raises its own `ModelOutputError` (also for empty/blocked replies); only that maps to 502. Old cache entries are treated as a miss |
+| Web requests used batch retry settings: 6 tries x 60 s | A rate limit froze the page for ~5 minutes | `call_with_retries(attempts, max_wait)`: web requests get 2 tries, 5 s max, then a clear 503 |
+| Recommendations held a DB connection during the embedding API call | Breaks our own "no connection during slow calls" rule; blocks the small pool | Embed first, then borrow the connection |
+| `SET hnsw.ef_search` on a pooled connection | Setting leaks to whoever borrows the connection next | `SET LOCAL`: lasts only for the current transaction |
+| Rate limiter remembered every IP forever | Memory grows without limit | Sweep clients with no calls in the window when the table gets large (first attempt only cleaned the current IP; a test caught it) |
+| Damaged/encrypted PDFs could raise unexpected errors | 500 instead of a clear message | Any reading error -> "could not be read. Damaged or password-protected?" |
+| Download request had no size limits on edits/skills | Large bodies could waste server work | `max_length` on every field |
+| Resume bullets pasted from Word (`•`, `*`) rejected | "No bullets found" for normal resumes | Accept `-`, `*`, `•` |
+| Frontend removed a screen when switching tabs | Lost unsaved resume text, chat history, tailored results (and re-tailoring costs a Gemini call) | Screens stay mounted once opened (hidden). Matches searches again only when preferences changed, not on every tab switch, because each search uses rate-limit budget |
+
+Noted, not changed: the requirements finder also matches "experience"/"skills" in body
+text (only affects which excerpt the judge sees); job descriptions are given to the LLM as
+data and could contain instructions (prompt injection), so the judge's output is validated
+and only affects labels, never actions.
+
 ---
 
 ## Numbers to remember
 - 17 companies, ~5,000 postings fetched, ~1,335 tech roles kept.
 - 768-dimension embeddings; ~1,000 embeddings/day on the free quota; resumable.
 - Search pool 200 + 200, shortlist 20, show up to 5.
-- 141 automated tests (with database), a frontend build and a Docker build + smoke test, all in CI.
+- 148 automated tests (with database), a frontend build and a Docker build + smoke test, all in CI.

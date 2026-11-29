@@ -25,7 +25,7 @@ class QuotaExhaustedError(RuntimeError):
 
 
 def get_client() -> genai.Client:
-    api_key = os.getenv("GEMINI_API_KEY")
+    api_key = (os.getenv("GEMINI_API_KEY") or "").strip()
     if not api_key or api_key == "your-gemini-api-key-here":
         raise RuntimeError("GEMINI_API_KEY is not set. Add your key to the .env file.")
     return genai.Client(api_key=api_key)
@@ -79,9 +79,19 @@ def is_daily_quota_error(error: errors.APIError) -> bool:
     return error.code == 429 and "PerDay" in str(error.details)
 
 
-def call_with_retries[T](call: Callable[[], T], sleep: Callable[[float], None] = time.sleep) -> T:
-    """Run a Gemini API call, retrying temporary failures. Shared by all our Gemini calls."""
-    for attempt in range(1, MAX_ATTEMPTS + 1):
+def call_with_retries[T](
+    call: Callable[[], T],
+    sleep: Callable[[float], None] = time.sleep,
+    attempts: int = MAX_ATTEMPTS,
+    max_wait: float = 60,
+) -> T:
+    """Run a Gemini API call, retrying temporary failures. Shared by all our Gemini calls.
+
+    Batch jobs (nightly refresh) use the defaults: up to 6 tries, waiting up to a minute.
+    Web requests pass attempts=2, max_wait=5: a user shouldn't stare at a spinner for
+    minutes; better to fail fast with a clear "try again" message.
+    """
+    for attempt in range(1, attempts + 1):
         try:
             return call()
         except errors.APIError as error:
@@ -90,12 +100,12 @@ def call_with_retries[T](call: Callable[[], T], sleep: Callable[[float], None] =
             if is_daily_quota_error(error):
                 # Daily limits only reset at midnight Pacific time; retrying is pointless.
                 raise QuotaExhaustedError("Gemini daily quota used up") from error
-            if attempt == MAX_ATTEMPTS:
+            if attempt == attempts:
                 raise QuotaExhaustedError(
-                    f"Gemini still refusing after {MAX_ATTEMPTS} attempts ({error.code})"
+                    f"Gemini still refusing after {attempts} attempts ({error.code})"
                 ) from error
-            # Rate limits reset per minute, so wait at least a minute for 429.
-            wait = 60 if error.code == 429 else min(60, 5 * 2**attempt)
+            # Rate limits reset per minute, so wait a minute for 429 (if allowed).
+            wait = min(max_wait, 60 if error.code == 429 else 5 * 2**attempt)
             logger.warning("Gemini error %s, retry %d in %ds", error.code, attempt, wait)
             sleep(wait)
     raise AssertionError("unreachable")
@@ -106,6 +116,8 @@ def embed_texts(
     texts: list[str],
     task_type: str,
     sleep: Callable[[float], None] = time.sleep,
+    attempts: int = MAX_ATTEMPTS,
+    max_wait: float = 60,
 ) -> list[list[float]]:
     """Embed a batch of texts. Retries temporary errors, then gives up loudly.
 
@@ -118,4 +130,4 @@ def embed_texts(
         response = client.models.embed_content(model=MODEL, contents=texts, config=config)
         return [normalize(list(e.values)) for e in response.embeddings]
 
-    return call_with_retries(call, sleep)
+    return call_with_retries(call, sleep, attempts, max_wait)

@@ -106,3 +106,8 @@ def test_review_page_shows_changes_and_rejections():
     assert "# Resume tailored for: ML Engineer at Acme" in page
     assert "adds the number 900" in page
     assert "Skill 'AWS': not in your resume" in page
+
+
+def test_bullets_pasted_from_word_are_read():
+    resume = parse_resume("## Projects\n\u2022 Built a parser.\n* Wrote tests.\n- Shipped it.\n")
+    assert [b.text for b in resume.bullets] == ["Built a parser.", "Wrote tests.", "Shipped it."]

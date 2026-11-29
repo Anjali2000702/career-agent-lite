@@ -84,7 +84,9 @@ def search_candidates(
     # (default 40), with no error. Asking for 200 would quietly give 40. Filters are
     # applied after the index, so they can cut the count further; ours (is_active,
     # has embedding) keeps nearly every row, so raising ef_search is enough here.
-    connection.execute(f"SET hnsw.ef_search = {int(max(pool, 40))}")
+    # SET LOCAL lasts only until this transaction ends, so a pooled connection doesn't
+    # carry the setting to whoever borrows it next.
+    connection.execute(f"SET LOCAL hnsw.ef_search = {int(max(pool, 40))}")
     rows = connection.execute(
         SEARCH_SQL,
         {"query_vector": query_vector, "keyword_query": keyword_query, "pool": pool},

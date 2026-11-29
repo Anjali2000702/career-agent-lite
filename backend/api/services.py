@@ -12,6 +12,10 @@ from pydantic import BaseModel
 from embeddings.gemini import embed_texts, get_client
 from llm.gemini_text import generate_structured
 
+# A web request gets one quick retry, then a clear error (never minutes of waiting).
+WEB_ATTEMPTS = 2
+WEB_MAX_WAIT = 5
+
 
 @dataclass
 class Services:
@@ -24,9 +28,15 @@ def gemini_services() -> Services:
     client = get_client()
 
     def embed_query(text: str) -> list[float]:
-        return embed_texts(client, [text], task_type="RETRIEVAL_QUERY")[0]
+        vectors = embed_texts(
+            client, [text], "RETRIEVAL_QUERY", attempts=WEB_ATTEMPTS, max_wait=WEB_MAX_WAIT
+        )
+        return vectors[0]
 
     def generate(system: str, prompt: str, schema: type[BaseModel], temperature: float):
-        return generate_structured(client, system, prompt, schema, temperature=temperature)
+        return generate_structured(
+            client, system, prompt, schema, temperature,
+            attempts=WEB_ATTEMPTS, max_wait=WEB_MAX_WAIT,
+        )  # fmt: skip
 
     return Services(embed_query=embed_query, generate=generate)

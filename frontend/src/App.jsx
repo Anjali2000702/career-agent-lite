@@ -27,6 +27,11 @@ export default function App() {
   const [draftId, setDraftId] = useState(userId); // the text box, before it's applied
   const [tab, setTab] = useState("chat"); // which screen is showing
   const [selectedJob, setSelectedJob] = useState(null); // job chosen for tailoring
+  // Screens stay mounted once opened (just hidden), so switching tabs never loses
+  // unsaved resume text, chat history or a tailored result.
+  const [visited, setVisited] = useState(() => new Set(["chat"]));
+  // Goes up each time the chat changes preferences; Matches searches again only then.
+  const [prefsVersion, setPrefsVersion] = useState(0);
 
   useEffect(() => {
     try {
@@ -38,17 +43,26 @@ export default function App() {
 
   const idValid = USER_ID_PATTERN.test(draftId);
 
+  function openTab(id) {
+    setTab(id);
+    setVisited((seen) => new Set(seen).add(id));
+  }
+
   function switchUser(event) {
     event.preventDefault();
     if (!idValid) return;
     setUserId(draftId);
     setSelectedJob(null);
+    setVisited(new Set([tab]));
   }
 
   function tailorJob(job) {
     setSelectedJob(job);
-    setTab("tailor");
+    openTab("tailor");
   }
+
+  // A visited screen stays mounted; `hidden` only hides it.
+  const show = (id) => visited.has(id);
 
   return (
     <div className="app">
@@ -79,7 +93,7 @@ export default function App() {
           <button
             key={t.id}
             className={tab === t.id ? "tab active" : "tab"}
-            onClick={() => setTab(t.id)}
+            onClick={() => openTab(t.id)}
           >
             {t.label}
           </button>
@@ -88,18 +102,40 @@ export default function App() {
 
       {/* key={userId} remounts a panel when the user changes, resetting its local state */}
       <main>
-        {tab === "chat" && <ChatPanel key={userId} userId={userId} />}
-        {tab === "resume" && <ResumePanel key={userId} userId={userId} />}
-        {tab === "matches" && (
-          <MatchesPanel key={userId} userId={userId} onTailor={tailorJob} />
+        {show("chat") && (
+          <div hidden={tab !== "chat"}>
+            <ChatPanel
+              key={userId}
+              userId={userId}
+              onPreferencesChanged={() => setPrefsVersion((v) => v + 1)}
+            />
+          </div>
         )}
-        {tab === "tailor" && (
-          <TailorPanel
-            key={`${userId}-${selectedJob?.uid}`}
-            userId={userId}
-            job={selectedJob}
-            onPickJob={() => setTab("matches")}
-          />
+        {show("resume") && (
+          <div hidden={tab !== "resume"}>
+            <ResumePanel key={userId} userId={userId} />
+          </div>
+        )}
+        {show("matches") && (
+          <div hidden={tab !== "matches"}>
+            <MatchesPanel
+              key={userId}
+              userId={userId}
+              active={tab === "matches"}
+              prefsVersion={prefsVersion}
+              onTailor={tailorJob}
+            />
+          </div>
+        )}
+        {show("tailor") && (
+          <div hidden={tab !== "tailor"}>
+            <TailorPanel
+              key={`${userId}-${selectedJob?.uid}`}
+              userId={userId}
+              job={selectedJob}
+              onPickJob={() => openTab("matches")}
+            />
+          </div>
         )}
       </main>
     </div>

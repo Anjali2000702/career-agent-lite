@@ -11,7 +11,8 @@ load_dotenv()  # reads .env locally; does nothing on Render, where env vars are 
 
 def get_database_url() -> str:
     """Read the connection string from the environment, with a clear error if missing."""
-    url = os.getenv("DATABASE_URL")
+    # .strip(): a pasted secret often carries a hidden newline at the end
+    url = (os.getenv("DATABASE_URL") or "").strip()
     if not url or "user:password@host" in url:
         raise RuntimeError(
             "DATABASE_URL is not set. Copy your Neon connection string into the .env file."

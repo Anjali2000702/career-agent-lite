@@ -167,19 +167,27 @@ def test_structured_generation_validates_model_output(monkeypatch):
 
 
 def test_structured_generation_rejects_invalid_values(monkeypatch):
-    import pydantic
-
-    from llm.gemini_text import generate_structured
+    from llm.gemini_text import ModelOutputError, generate_structured
     from memory.models import Preferences
 
     monkeypatch.setenv("GEMINI_TEXT_MODEL", "fake-model")
-    bad = '{"workplace_types": ["on the moon"]}'  # not remote/hybrid/onsite
 
     class FakeModels:
-        def generate_content(self, model, contents, config):
-            return SimpleNamespace(text=bad)
+        def __init__(self, text):
+            self.text = text
 
-    with pytest.raises(pydantic.ValidationError):
-        generate_structured(
-            SimpleNamespace(models=FakeModels()), "s", "p", Preferences, sleep=no_sleep
-        )
+        def generate_content(self, model, contents, config):
+            return SimpleNamespace(text=self.text)
+
+    for bad in ['{"workplace_types": ["on the moon"]}', "", None]:  # wrong value, empty, blocked
+        client = SimpleNamespace(models=FakeModels(bad))
+        with pytest.raises(ModelOutputError):
+            generate_structured(client, "s", "p", Preferences, sleep=no_sleep)
+
+
+def test_web_requests_retry_once_with_a_short_wait():
+    client = FakeGeminiClient(failures=100, code=429)
+    waits = []
+    with pytest.raises(QuotaExhaustedError):
+        embed_texts(client, ["a"], "RETRIEVAL_QUERY", sleep=waits.append, attempts=2, max_wait=5)
+    assert client.calls == 2 and waits == [5]  # not 5 x 60 seconds

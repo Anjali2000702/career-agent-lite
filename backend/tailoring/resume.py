@@ -11,6 +11,8 @@ Format (see data/private/resume.md):
 
 from dataclasses import dataclass, field
 
+BULLET_MARKS = {"- ", "* ", "\u2022 "}  # "-", "*" and "•": what people paste from Word
+
 
 @dataclass
 class Bullet:
@@ -43,7 +45,7 @@ def parse_resume(markdown: str) -> Resume:
             resume.contact.append(stripped)
         elif stripped.startswith("## "):
             section = stripped[3:].strip()
-        elif stripped.startswith("- ") and section:
+        elif stripped[:2] in BULLET_MARKS and section:
             text = stripped[2:].strip()
             if section.lower() == "skills" and ":" in text:
                 category, items = text.split(":", 1)
