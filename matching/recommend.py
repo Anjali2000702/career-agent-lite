@@ -58,6 +58,7 @@ def main() -> None:
         print(f"   Why: {rec.reason}")
         print(f"   Check: {rec.to_check}")
         print(f"   {job.url}")
+        print(f"   id: {job.uid}   (tailor your resume: python -m tailoring.cli --job {job.uid})")
     if unjudged:
         print(f"\n({len(unjudged)} shortlisted jobs were not judged by the model and are hidden.)")
 

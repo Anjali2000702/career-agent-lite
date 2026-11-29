@@ -41,7 +41,10 @@ For each job:
 
 Rules:
 - Judge only against what the preferences say. Do not assume skills they didn't state.
-- Use only facts in the job text. If something isn't stated, say so in to_check.
+- Use only facts in the job text, never outside knowledge about the company.
+  If something isn't stated, say so in to_check.
+- Location and workplace were already checked: every job listed is in a place the user
+  accepts. Do not lower a label because a role is on-site, hybrid or remote.
 - Seniority matters: for an intern or entry-level search, roles asking for several years
   of experience are a "stretch" at best.
 - Return exactly one judgement per job id, using the ids given.
@@ -84,9 +87,29 @@ def key_parts(description: str) -> str:
     return f"{intro}\n...\n{requirements}"
 
 
+def places_in_words(prefs: Preferences) -> str:
+    """Spell out what locations mean, so the model doesn't misread the lists.
+
+    "Remote or Bengaluru" is stored as locations=[Bengaluru], workplace_types=[remote],
+    which a model easily misreads as "prefers remote".
+    """
+    if not prefs.locations:
+        return "Any location."
+    text = f"Any role in {', '.join(prefs.locations)}"
+    if "remote" in prefs.workplace_types:
+        text += ", or a remote role open to India"
+    return text + "."
+
+
 def build_prompt(prefs: Preferences, shortlist: list[Candidate]) -> str:
-    wanted = prefs.model_dump(exclude={"dealbreakers"})  # dealbreakers already applied
-    lines = ["PREFERENCES:", Preferences.model_validate(wanted).model_dump_json(indent=2), ""]
+    # Location, workplace and dealbreakers were enforced by the rules already.
+    wanted = prefs.model_dump(include={"target_roles", "seniority", "skills", "interests"})
+    lines = [
+        "PREFERENCES:",
+        Preferences.model_validate(wanted).model_dump_json(indent=2, exclude_defaults=True),
+        f"Accepted places: {places_in_words(prefs)}",
+        "",
+    ]
     lines.append("JOBS:")
     for n, job in enumerate(shortlist, start=1):
         lines.append(

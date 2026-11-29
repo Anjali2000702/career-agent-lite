@@ -94,3 +94,23 @@ def test_empty_shortlist_never_calls_the_llm():
         raise AssertionError("LLM called for an empty shortlist")
 
     assert judge_shortlist(Preferences(), [], must_not_call) == ([], [])
+
+
+def test_places_in_words_explains_remote_or_city():
+    from matching.judge import places_in_words
+
+    prefs = Preferences(locations=["Bengaluru", "Hyderabad"], workplace_types=["remote"])
+    assert (
+        places_in_words(prefs)
+        == "Any role in Bengaluru, Hyderabad, or a remote role open to India."
+    )
+    assert places_in_words(Preferences()) == "Any location."
+
+
+def test_prompt_tells_model_places_were_already_checked():
+    prefs = Preferences(
+        target_roles=["backend"], locations=["Bengaluru"], workplace_types=["remote"]
+    )
+    prompt = build_prompt(prefs, [job(1)])
+    assert "Accepted places: Any role in Bengaluru, or a remote role open to India." in prompt
+    assert '"workplace_types"' not in prompt  # the raw list is what confused the model

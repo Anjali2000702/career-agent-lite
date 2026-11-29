@@ -14,6 +14,8 @@ __pycache__/
 
 # --- Local data dumps (we keep data in the database) ---
 data/raw/
+# Your resume and other personal files: never committed
+data/private/
 
 # --- Frontend build output and dependencies (added later) ---
 node_modules/
