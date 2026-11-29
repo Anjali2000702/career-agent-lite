@@ -33,6 +33,8 @@ def _reason_group(reason: str) -> str:
         return "location not in your preferred places"
     if reason.startswith("remote only within"):
         return "remote, but only within another country"
+    if reason.startswith("likely ghost listing"):
+        return "likely ghost listing (2+ warning signs)"
     return reason
 
 

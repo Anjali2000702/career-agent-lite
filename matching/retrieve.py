@@ -21,20 +21,21 @@ SEARCH_SQL = """
 WITH vector_hits AS (
     SELECT uid, embedding <=> %(query_vector)s::vector AS distance
     FROM jobs
-    WHERE is_active AND embedding IS NOT NULL
+    WHERE is_active AND embedding IS NOT NULL AND duplicate_of IS NULL
     ORDER BY embedding <=> %(query_vector)s::vector
     LIMIT %(pool)s
 ),
 keyword_hits AS (
     SELECT uid, ts_rank(search_tsv, to_tsquery('english', %(keyword_query)s)) AS score
     FROM jobs
-    WHERE is_active AND %(keyword_query)s <> ''
+    WHERE is_active AND duplicate_of IS NULL AND %(keyword_query)s <> ''
       AND search_tsv @@ to_tsquery('english', %(keyword_query)s)
     ORDER BY score DESC
     LIMIT %(pool)s
 )
 SELECT j.uid, j.title, j.company, j.location, j.workplace_type, j.url, j.description,
-       v.distance, k.score
+       v.distance, k.score, j.ghost_flags,
+       EXTRACT(DAY FROM now() - COALESCE(j.posted_at, j.first_seen_at))::int AS days_open
 FROM jobs j
 LEFT JOIN vector_hits v ON v.uid = j.uid
 LEFT JOIN keyword_hits k ON k.uid = j.uid
@@ -99,6 +100,11 @@ def search_candidates(
             description=description,
             vector_distance=distance,
             keyword_score=score,
+            ghost_flags=list(flags or []),
+            days_open=days_open,
         )
-        for uid, title, company, location, workplace_type, url, description, distance, score in rows
-    ]
+        for (
+            uid, title, company, location, workplace_type, url, description,
+            distance, score, flags, days_open,
+        ) in rows
+    ]  # fmt: skip

@@ -2,6 +2,7 @@
 
 import re
 
+from cleaning.flags import GHOST_IF_FLAGS
 from matching.models import Candidate
 from memory.models import Preferences
 
@@ -61,6 +62,9 @@ def exclusion_reason(prefs: Preferences, job: Candidate) -> str | None:
     """Why this job must be set aside, or None if it passes every rule."""
     location = job.location or ""
     text = f"{job.title}\n{job.description}"
+
+    if len(job.ghost_flags) >= GHOST_IF_FLAGS:
+        return f"likely ghost listing ({', '.join(job.warnings)})"
 
     for breaker in prefs.dealbreakers:
         value = breaker.value

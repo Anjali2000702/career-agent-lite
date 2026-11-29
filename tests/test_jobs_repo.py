@@ -29,7 +29,7 @@ def db():
     # Safety: these tests DROP the table, so never point them at the real database.
     assert "neon.tech" not in TEST_DB_URL, "TEST_DATABASE_URL must not be the Neon database"
     with psycopg.connect(TEST_DB_URL) as connection:
-        connection.execute("DROP TABLE IF EXISTS jobs, users")
+        connection.execute("DROP TABLE IF EXISTS jobs, users, recommendation_cache")
         init_db(connection)
         register_vector(connection)
         yield connection

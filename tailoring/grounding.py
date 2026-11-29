@@ -49,14 +49,18 @@ def new_numbers(original: str, rewritten: str) -> list[str]:
     return [n for n in NUMBER.findall(rewritten) if n not in known]
 
 
-def added_terms(rewritten: str, resume_text: str, job_text: str) -> list[str]:
-    """Skill-like words copied from the job that the resume never mentions."""
+def added_terms(rewritten: str, resume_text: str, job_text: str = "") -> list[str]:
+    """Tool- or skill-like words the resume never mentions.
+
+    Catches words copied from the job posting AND words the model invented, because
+    either way they claim something the candidate never said.
+    """
     resume_words = vocabulary(resume_text)
-    job_skills = skill_terms(job_text)
+    suspicious = skill_terms(rewritten) | skill_terms(job_text)
     found = []
     for word in WORD.findall(rewritten):
         key = normalize(word)
-        if key in job_skills and key not in resume_words and word not in found:
+        if key in suspicious and key not in resume_words and word not in found:
             found.append(word)
     return found
 
@@ -65,7 +69,7 @@ def problems_with(original: str, rewritten: str, resume_text: str, job_text: str
     """Why a rewritten line can't be trusted. Empty list = grounded, safe to use."""
     problems = [f"adds the number {n}" for n in new_numbers(original, rewritten)]
     problems += [
-        f"adds '{term}' from the job posting, which your resume doesn't mention"
+        f"adds '{term}', which your resume doesn't mention"
         for term in added_terms(rewritten, resume_text, job_text)
     ]
     return problems

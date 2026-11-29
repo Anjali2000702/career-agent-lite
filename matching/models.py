@@ -1,6 +1,6 @@
 """Data passed between the matching steps."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 
 @dataclass
@@ -19,6 +19,15 @@ class Candidate:
     vector_rank: int | None = None  # 1 = best semantic match
     keyword_rank: int | None = None  # 1 = best keyword match
     fused_score: float = 0.0  # combined score from both rankings
+    ghost_flags: list[str] = field(default_factory=list)  # from cleaning/flags.py
+    days_open: int | None = None
+
+    @property
+    def warnings(self) -> list[str]:
+        """Ghost signals in plain words, shown next to a recommendation."""
+        from cleaning.flags import describe_flag
+
+        return [describe_flag(flag, self.days_open) for flag in self.ghost_flags]
 
 
 @dataclass

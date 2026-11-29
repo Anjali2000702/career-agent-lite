@@ -21,3 +21,18 @@ def save_preferences(connection: psycopg.Connection, user_id: str, prefs: Prefer
         "updated_at = now()",
         (user_id, Jsonb(prefs.model_dump())),
     )
+
+
+def load_resume(connection: psycopg.Connection, user_id: str) -> str | None:
+    row = connection.execute(
+        "SELECT resume_md FROM users WHERE user_id = %s", (user_id,)
+    ).fetchone()
+    return row[0] if row else None
+
+
+def save_resume(connection: psycopg.Connection, user_id: str, markdown: str) -> None:
+    connection.execute(
+        "INSERT INTO users (user_id, resume_md) VALUES (%s, %s) "
+        "ON CONFLICT (user_id) DO UPDATE SET resume_md = EXCLUDED.resume_md, updated_at = now()",
+        (user_id, markdown),
+    )

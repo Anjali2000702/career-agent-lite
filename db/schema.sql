@@ -49,3 +49,20 @@ CREATE TABLE IF NOT EXISTS users (
     preferences JSONB NOT NULL DEFAULT '{}'::jsonb,
     updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- Duplicate and ghost-job flags (computed by cleaning/run.py after each ingestion).
+ALTER TABLE jobs ADD COLUMN IF NOT EXISTS duplicate_of TEXT;           -- uid of the posting we keep
+ALTER TABLE jobs ADD COLUMN IF NOT EXISTS duplicate_count INT NOT NULL DEFAULT 1;
+ALTER TABLE jobs ADD COLUMN IF NOT EXISTS ghost_flags TEXT[] NOT NULL DEFAULT '{}';
+
+-- The user's resume (markdown). Stored in the database because the deployed server
+-- has no private folder.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS resume_md TEXT;
+
+-- Saved recommendations, so repeated page loads don't spend Gemini quota.
+CREATE TABLE IF NOT EXISTS recommendation_cache (
+    user_id     TEXT PRIMARY KEY,
+    prefs_hash  TEXT NOT NULL,          -- recomputed if preferences change
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    payload     JSONB NOT NULL
+);

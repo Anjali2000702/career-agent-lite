@@ -18,3 +18,10 @@ pgvector>=0.3
 
 # Google's official SDK for the Gemini API (embeddings now, LLM calls later)
 google-genai>=1.0
+
+# Web API framework and the server that runs it
+fastapi>=0.115
+uvicorn[standard]>=0.30
+
+# Keeps a few database connections open and reuses them across requests
+psycopg-pool>=3.2

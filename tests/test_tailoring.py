@@ -52,6 +52,11 @@ def test_copying_a_tool_from_the_job_is_caught():
     assert added_terms(rewritten, RESUME, JOB) == ["PyTorch", "AWS"]
 
 
+def test_invented_tool_not_in_job_or_resume_is_caught():
+    rewritten = "Built a RAG assistant on Snowflake for semantic search."
+    assert added_terms(rewritten, RESUME, JOB) == ["Snowflake"]
+
+
 def test_new_or_changed_numbers_are_caught():
     assert new_numbers(
         "Indexed 500 repositories with 0.91 recall.", "Indexed 5,000 repos with 0.95 recall."

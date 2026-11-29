@@ -57,6 +57,8 @@ def main() -> None:
         print(f"   {job.company} | {job.location} | {job.workplace_type or 'workplace not stated'}")
         print(f"   Why: {rec.reason}")
         print(f"   Check: {rec.to_check}")
+        for warning in job.warnings:
+            print(f"   Warning: {warning}")
         print(f"   {job.url}")
         print(f"   id: {job.uid}   (tailor your resume: python -m tailoring.cli --job {job.uid})")
     if unjudged:
