@@ -79,22 +79,11 @@ def is_daily_quota_error(error: errors.APIError) -> bool:
     return error.code == 429 and "PerDay" in str(error.details)
 
 
-def embed_texts(
-    client: genai.Client,
-    texts: list[str],
-    task_type: str,
-    sleep: Callable[[float], None] = time.sleep,
-) -> list[list[float]]:
-    """Embed a batch of texts. Retries temporary errors, then gives up loudly.
-
-    task_type: "RETRIEVAL_DOCUMENT" for jobs (things being searched),
-               "RETRIEVAL_QUERY" for what a user is looking for.
-    """
-    config = types.EmbedContentConfig(task_type=task_type, output_dimensionality=DIMENSIONS)
+def call_with_retries[T](call: Callable[[], T], sleep: Callable[[float], None] = time.sleep) -> T:
+    """Run a Gemini API call, retrying temporary failures. Shared by all our Gemini calls."""
     for attempt in range(1, MAX_ATTEMPTS + 1):
         try:
-            response = client.models.embed_content(model=MODEL, contents=texts, config=config)
-            return [normalize(list(e.values)) for e in response.embeddings]
+            return call()
         except errors.APIError as error:
             if error.code not in RETRYABLE_CODES:
                 raise  # e.g. 400 bad request or 401/403 bad key: retrying won't help
@@ -110,3 +99,23 @@ def embed_texts(
             logger.warning("Gemini error %s, retry %d in %ds", error.code, attempt, wait)
             sleep(wait)
     raise AssertionError("unreachable")
+
+
+def embed_texts(
+    client: genai.Client,
+    texts: list[str],
+    task_type: str,
+    sleep: Callable[[float], None] = time.sleep,
+) -> list[list[float]]:
+    """Embed a batch of texts. Retries temporary errors, then gives up loudly.
+
+    task_type: "RETRIEVAL_DOCUMENT" for jobs (things being searched),
+               "RETRIEVAL_QUERY" for what a user is looking for.
+    """
+    config = types.EmbedContentConfig(task_type=task_type, output_dimensionality=DIMENSIONS)
+
+    def call() -> list[list[float]]:
+        response = client.models.embed_content(model=MODEL, contents=texts, config=config)
+        return [normalize(list(e.values)) for e in response.embeddings]
+
+    return call_with_retries(call, sleep)

@@ -41,3 +41,11 @@ CREATE INDEX IF NOT EXISTS jobs_embedding_idx ON jobs USING hnsw (embedding vect
 -- Common filters
 CREATE INDEX IF NOT EXISTS jobs_active_idx ON jobs (is_active);
 CREATE INDEX IF NOT EXISTS jobs_company_idx ON jobs (company);
+
+-- One row per user. Preferences are stored as JSON: their shape is defined by
+-- memory/models.py, and JSONB lets that shape grow without database changes.
+CREATE TABLE IF NOT EXISTS users (
+    user_id     TEXT PRIMARY KEY,
+    preferences JSONB NOT NULL DEFAULT '{}'::jsonb,
+    updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);

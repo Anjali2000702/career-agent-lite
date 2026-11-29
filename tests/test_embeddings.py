@@ -145,3 +145,41 @@ def test_daily_quota_stops_immediately_without_retrying():
     with pytest.raises(QuotaExhaustedError):
         embed_texts(client, ["a"], task_type="RETRIEVAL_DOCUMENT", sleep=waits.append)
     assert client.calls == 1 and waits == []  # no pointless 5-minute retry loop
+
+
+def test_structured_generation_validates_model_output(monkeypatch):
+    """generate_structured returns a validated pydantic object from the JSON reply."""
+    from llm.gemini_text import generate_structured
+    from memory.models import Preferences
+
+    monkeypatch.setenv("GEMINI_TEXT_MODEL", "fake-model")
+    reply = '{"locations": ["Pune"], "workplace_types": ["remote"], "summary": "Pune."}'
+
+    class FakeModels:
+        def generate_content(self, model, contents, config):
+            assert model == "fake-model"
+            assert config.response_mime_type == "application/json"
+            return SimpleNamespace(text=reply)
+
+    client = SimpleNamespace(models=FakeModels())
+    prefs = generate_structured(client, "system", "prompt", Preferences, sleep=no_sleep)
+    assert prefs.locations == ["Pune"] and prefs.workplace_types == ["remote"]
+
+
+def test_structured_generation_rejects_invalid_values(monkeypatch):
+    import pydantic
+
+    from llm.gemini_text import generate_structured
+    from memory.models import Preferences
+
+    monkeypatch.setenv("GEMINI_TEXT_MODEL", "fake-model")
+    bad = '{"workplace_types": ["on the moon"]}'  # not remote/hybrid/onsite
+
+    class FakeModels:
+        def generate_content(self, model, contents, config):
+            return SimpleNamespace(text=bad)
+
+    with pytest.raises(pydantic.ValidationError):
+        generate_structured(
+            SimpleNamespace(models=FakeModels()), "s", "p", Preferences, sleep=no_sleep
+        )

@@ -29,7 +29,7 @@ def db():
     # Safety: these tests DROP the table, so never point them at the real database.
     assert "neon.tech" not in TEST_DB_URL, "TEST_DATABASE_URL must not be the Neon database"
     with psycopg.connect(TEST_DB_URL) as connection:
-        connection.execute("DROP TABLE IF EXISTS jobs")
+        connection.execute("DROP TABLE IF EXISTS jobs, users")
         init_db(connection)
         register_vector(connection)
         yield connection
@@ -144,3 +144,22 @@ def test_embedding_loop_stops_cleanly_on_quota(db):
 
     assert done == 20  # first batch saved, second stopped by the quota
     assert count_jobs(db)["embedded"] == 20
+
+
+def test_user_preferences_round_trip(db):
+    from db.users_repo import load_preferences, save_preferences
+    from memory.models import Dealbreaker, Preferences
+
+    assert load_preferences(db, "anjali") == Preferences()  # new user: empty
+
+    prefs = Preferences(
+        locations=["Bengaluru"],
+        dealbreakers=[Dealbreaker(kind="keyword", value="fintech", reason="no fintech")],
+        summary="ML roles in Bengaluru, no fintech.",
+    )
+    save_preferences(db, "anjali", prefs)
+    save_preferences(db, "anjali", prefs.model_copy(update={"locations": ["Pune"]}))
+
+    loaded = load_preferences(db, "anjali")
+    assert loaded.locations == ["Pune"]  # second save updated the same row
+    assert loaded.dealbreakers[0].value == "fintech"
